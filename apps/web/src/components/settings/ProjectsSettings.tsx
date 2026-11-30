@@ -5,6 +5,7 @@ import { LayersIcon } from "lucide-react";
 
 import { useClientSettings } from "../../hooks/useSettings";
 import { Button } from "../ui/button";
+import { ProjectActionsSettings } from "./ProjectActionsSettings";
 import { ProjectOrderList } from "./ProjectOrderList";
 import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
 import { useSettingsScope } from "./SettingsScopeContext";
@@ -71,7 +72,8 @@ export function ProjectsSettings() {
       ) : unavailable ? (
         unavailable
       ) : (
-        <SettingsPageContainer>
+        <SettingsPageContainer className="gap-6">
+          <ProjectActionsSettings />
           {manualOrder ? (
             <ProjectOrderList />
           ) : (
