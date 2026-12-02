@@ -48,7 +48,7 @@ export function ProjectsSettings() {
       {environment ? (
         <div className="shrink-0 border-b border-border/60 px-6 py-3">
           <SettingsRow
-            title={gt("Import projects and their threads")}
+            title={gt`Import projects and their threads`}
             description={environment.label}
             control={
               <Button
@@ -78,7 +78,7 @@ export function ProjectsSettings() {
             <ProjectOrderList />
           ) : (
             <SettingsScopeNotice inline target="project">
-              {gt("Choose a project to manage its name, icon, checkouts and actions.")}
+              {gt`Choose a project to manage its name, icon, checkouts and actions.`}
             </SettingsScopeNotice>
           )}
         </SettingsPageContainer>

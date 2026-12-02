@@ -1922,9 +1922,7 @@ describe("matchesSidebarStatusFilter", () => {
       "turn ended, unawaited dev server",
       {
         ...idle,
-        pendingBackgroundTasks: [
-          { taskId: "bg-2", description: "Dev server", kind: "command" },
-        ],
+        pendingBackgroundTasks: [{ taskId: "bg-2", description: "Dev server", kind: "command" }],
       },
       "done",
     ],
