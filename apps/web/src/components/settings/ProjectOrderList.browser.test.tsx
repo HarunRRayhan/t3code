@@ -8,6 +8,7 @@ import { ProjectOrderList } from "./ProjectOrderList";
 
 const state = vi.hoisted(() => ({
   groups: [] as SidebarProjectSnapshot[],
+  environmentIds: [] as string[],
 }));
 
 vi.mock(import("../../hooks/useProjectGroupUpdate"), async (original) => ({
@@ -28,23 +29,41 @@ vi.mock(import("../../state/entities"), async (original) => ({
 }));
 vi.mock(import("./SettingsScopeContext"), async (original) => ({
   ...(await original()),
-  useSettingsScope: () => ({ selectScope: vi.fn() }) as never,
+  useSettingsScope: () =>
+    ({ selectScope: vi.fn(), scope: { environmentIds: state.environmentIds } }) as never,
 }));
 vi.mock(import("../ProjectFavicon"), () => ({ ProjectFavicon: () => <span /> }));
 
-function group(name: string, memberKeys: readonly string[], pinned = false) {
+function group(
+  name: string,
+  memberKeys: readonly string[],
+  pinned = false,
+  environments: readonly string[] = [],
+  archivedEnvironments: readonly string[] = [],
+) {
   return {
     projectKey: name,
     displayName: name,
     workspaceRoot: `/code/${name}`,
     pinned,
     archived: false,
-    memberProjects: memberKeys.map((physicalProjectKey) => ({ physicalProjectKey })),
+    memberProjects: memberKeys.map((physicalProjectKey, index) => {
+      const environmentId = environments[index] ?? "local";
+      return {
+        physicalProjectKey,
+        environmentId,
+        workspaceRoot: `/code/${physicalProjectKey}`,
+        archivedAt: archivedEnvironments.includes(environmentId)
+          ? "2026-12-02T00:00:00.000Z"
+          : null,
+      };
+    }),
   } as unknown as SidebarProjectSnapshot;
 }
 
-function setup(groups: SidebarProjectSnapshot[]) {
+function setup(groups: SidebarProjectSnapshot[], environmentIds: readonly string[] = []) {
   state.groups = groups;
+  state.environmentIds = [...environmentIds];
   useUiStateStore.setState({ projectOrder: [] });
 }
 
@@ -85,5 +104,33 @@ describe("ProjectOrderList", () => {
     await moveDown("pinned");
 
     expect(useUiStateStore.getState().projectOrder).toEqual([]);
+  });
+
+  it("lists only the projects on the scoped environment", async () => {
+    setup([group("alpha", ["a"], false, ["air"]), group("beta", ["b"], false, ["mac"])], ["air"]);
+    await using _screen = await render(<ProjectOrderList />);
+
+    await expect.element(page.getByRole("button", { name: /^Reorder alpha,/ })).toBeInTheDocument();
+    await expect
+      .element(page.getByRole("button", { name: /^Reorder beta,/ }))
+      .not.toBeInTheDocument();
+  });
+
+  it("shows the scoped environment's own copy, not the local one", async () => {
+    setup([group("alpha", ["a-local", "a-air"], false, ["local", "air"])], ["air"]);
+    await using _screen = await render(<ProjectOrderList />);
+
+    await expect.element(page.getByText("/code/a-air")).toBeVisible();
+    await expect.element(page.getByText("/code/a-local")).not.toBeInTheDocument();
+  });
+
+  it("hides a project archived on the scoped environment", async () => {
+    const archivedOnAir = group("gamma", ["g-air"], false, ["air"], ["air"]);
+    setup([archivedOnAir], ["air"]);
+    await using _screen = await render(<ProjectOrderList />);
+
+    await expect
+      .element(page.getByRole("button", { name: /^Reorder gamma,/ }))
+      .not.toBeInTheDocument();
   });
 });

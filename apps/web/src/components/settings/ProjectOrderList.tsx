@@ -18,6 +18,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
+  isPickableProjectMember,
   pickableProjectGroups,
   selectProjectGroupingSettings,
 } from "@t3tools/client-runtime/state/project-grouping";
@@ -47,17 +48,32 @@ export function ProjectOrderList() {
   const projects = useProjects();
   const groupingSettings = useClientSettings(selectProjectGroupingSettings);
   const reorderProjects = useUiStateStore((store) => store.reorderProjects);
-  const { selectScope } = useSettingsScope();
+  const { scope, selectScope } = useSettingsScope();
   const { canPinProjectGroup, toggleProjectGroupPin } = useProjectPin();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
-  const shown = pickableProjectGroups(groups);
+  // Groups are built from every environment and show their local copy by default, so a scoped
+  // environment has to supply the row (and path) the user is asking about.
+  const scopedEnvironments = scope.environmentIds;
+  const shown = pickableProjectGroups(groups)
+    .map((group) => ({
+      group,
+      member:
+        scopedEnvironments.length === 0
+          ? null
+          : (group.memberProjects.find(
+              (candidate) =>
+                scopedEnvironments.includes(candidate.environmentId) &&
+                isPickableProjectMember(candidate),
+            ) ?? null),
+    }))
+    .filter((row) => scopedEnvironments.length === 0 || row.member !== null);
 
   // dnd-kit announces raw ids by default, and these ids are internal project keys.
   const findGroup = (id: UniqueIdentifier | undefined) =>
-    shown.find((group) => group.projectKey === id);
+    shown.find((row) => row.group.projectKey === id)?.group;
   const nameOf = (id: UniqueIdentifier) => findGroup(id)?.displayName ?? String(id);
   const announcements: Announcements = {
     onDragStart: ({ active }) => `Picked up ${nameOf(active.id)}.`,
@@ -95,23 +111,28 @@ export function ProjectOrderList() {
           onDragEnd={handleDragEnd}
         >
           <SortableContext
-            items={shown.map((group) => group.projectKey)}
+            items={shown.map((row) => row.group.projectKey)}
             strategy={verticalListSortingStrategy}
           >
             <ol aria-label="Projects, in sidebar order">
-              {shown.map((group, index) => (
-                <Fragment key={group.projectKey}>
-                  {shown[index - 1]?.pinned && !group.pinned ? (
+              {shown.map((row, index) => (
+                <Fragment key={row.group.projectKey}>
+                  {shown[index - 1]?.group.pinned && !row.group.pinned ? (
                     <li aria-hidden className="mx-3 border-t border-border sm:mx-4" />
                   ) : null}
                   <SortableProjectRow
-                    group={group}
+                    group={row.group}
+                    workspaceRoot={row.member?.workspaceRoot ?? row.group.workspaceRoot}
                     position={index + 1}
-                    canPin={canPinProjectGroup(group)}
-                    onTogglePin={() => toggleProjectGroupPin(group)}
+                    canPin={canPinProjectGroup(row.group)}
+                    onTogglePin={() => toggleProjectGroupPin(row.group)}
                     onOpen={() =>
                       selectScope({
-                        project: getSidebarProjectSettingsKey(group, groupingSettings, projects),
+                        project: getSidebarProjectSettingsKey(
+                          row.group,
+                          groupingSettings,
+                          projects,
+                        ),
                       })
                     }
                   />
@@ -189,12 +210,14 @@ function ProjectPinAction({
 
 function SortableProjectRow({
   group,
+  workspaceRoot,
   position,
   canPin,
   onTogglePin,
   onOpen,
 }: {
   readonly group: SidebarProjectSnapshot;
+  readonly workspaceRoot: string;
   readonly position: number;
   readonly canPin: boolean;
   readonly onTogglePin: () => void;
@@ -244,9 +267,7 @@ function SortableProjectRow({
         <ProjectFavicon project={group} className="size-4 shrink-0" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{group.displayName}</span>
-          <span className="block truncate text-xs text-muted-foreground">
-            {group.workspaceRoot}
-          </span>
+          <span className="block truncate text-xs text-muted-foreground">{workspaceRoot}</span>
         </span>
       </button>
       <ProjectPinAction
