@@ -30,7 +30,7 @@ import { isTerminalFocused } from "../lib/terminalFocus";
 import type { SidebarStatusFilter } from "./Sidebar.logic";
 import { useSidebarStatusFilter } from "./sidebar/sidebarStatusFilter";
 import { isModelPickerOpen } from "../modelPickerVisibility";
-import { selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
+import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { cn, isMacPlatform } from "../lib/utils";
 import { primaryServerKeybindingsAtom } from "../state/server";
@@ -138,7 +138,7 @@ function isKeybindingCaptureTarget(event: KeyboardEvent) {
 
 function readRoutePanelsOpen(router: AnyRouter) {
   const routeThreadRef = resolveThreadRouteRef(router.state.matches.at(-1)?.params ?? {});
-  if (!routeThreadRef) return { terminalOpen: false, previewOpen: false };
+  if (!routeThreadRef) return { terminalOpen: false, previewOpen: false, rightPanelOpen: false };
   return {
     terminalOpen: selectThreadTerminalUiState(
       useTerminalUiStateStore.getState().terminalUiStateByThreadKey,
@@ -147,6 +147,7 @@ function readRoutePanelsOpen(router: AnyRouter) {
     previewOpen:
       selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, routeThreadRef) ===
       "preview",
+    rightPanelOpen: isRightPanelOpen(routeThreadRef),
   };
 }
 
@@ -165,6 +166,7 @@ export function registerNavigationHistoryCommands(router: AnyRouter): () => void
       },
     },
     {
+      capture: true,
       when: (event) => !isKeybindingCaptureTarget(event),
       context: () => ({
         ...readRoutePanelsOpen(router),
