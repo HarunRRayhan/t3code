@@ -1,7 +1,15 @@
 import { type RuntimeRequestId, type ScopedThreadRef } from "@t3tools/contracts";
 import { markdownProseDirection, textDirection } from "~/textDirection";
 import { useGT } from "gt-react";
-import { memo, use, useEffect, useEffectEvent, useRef, useState } from "react";
+import {
+  memo,
+  use,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { BackgroundThreadContext } from "./backgroundThread";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { type PendingUserInput } from "../../session-logic";
@@ -10,7 +18,7 @@ import { derivePendingUserInputProgress } from "../../pendingUserInput";
 import { CheckboxMark } from "../ui/checkbox";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { Kbd } from "../ui/kbd";
-import { cn } from "~/lib/utils";
+import { cn, isMacPlatform } from "~/lib/utils";
 import { isEditableFocused } from "~/lib/editableFocus";
 import { isInSideChatPane } from "~/lib/sideChatPane";
 import { ComposerBanner } from "./ComposerBanner";
@@ -174,39 +182,56 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
     activeQuestion && !responseDisabled && !isCollapsed && !backgroundThread
       ? Math.min(activeQuestion.options.length, 9)
       : 0;
+  const answerBoxFocused = useSyncExternalStore(subscribeToDocumentFocus, isAnswerBoxFocused);
+  const shortcutBadgePrefix =
+    shortcutOptionCount > 0 && answerBoxFocused
+      ? isMacPlatform(navigator.platform)
+        ? "⌥"
+        : "Alt+"
+      : "";
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes a document keydown listener for digit and arrow shortcuts while a question is answerable
   useEffect(() => {
     if (!activeQuestion || shortcutOptionCount === 0) return;
     const handler = (event: globalThis.KeyboardEvent) => {
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.isComposing) return;
-      // Option+digit picks even over typed text; event.code because macOS Option remaps event.key.
-      const altDigit = event.altKey && !event.shiftKey && /^Digit[1-9]$/.test(event.code);
-      if (event.altKey && !altDigit) return;
+      if (event.defaultPrevented || event.isComposing) return;
       const target = event.target;
       if (isInSideChatPane(target)) return;
-      // An empty composer takes shortcut keys as option picks; once the user types, they are text.
-      const composer =
-        target instanceof HTMLElement ? target.closest('[data-testid="composer-editor"]') : null;
-      if (!composer && isEditableFocused(target)) return;
-      if (composer && !altDigit && composer.textContent?.trim()) return;
+      const inAnswerBox = isComposerEditorElement(target);
+      // Arrows, Space and Enter move through the options while the answer box is empty or nothing is focused.
       if (
-        !composer &&
-        target instanceof HTMLElement &&
-        target.closest(
-          '[role="dialog"], [aria-modal="true"], [role="menu"], [role="combobox"], [data-slot$="popup"]',
-        )
+        (inAnswerBox || target === document.body) &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.shiftKey &&
+        !event.altKey &&
+        !(
+          inAnswerBox &&
+          (target as Element).closest('[data-testid="composer-editor"]')?.textContent?.trim()
+        ) &&
+        navigateFromShortcut(event.key)
       ) {
+        event.preventDefault();
+        event.stopPropagation();
         return;
       }
-      if ((composer || target === document.body) && !event.shiftKey && !event.altKey) {
-        if (navigateFromShortcut(event.key)) {
-          event.preventDefault();
-          event.stopPropagation();
+      // Focus starts in the answer box, where a bare digit types, so a modifier selects there.
+      let digit: number;
+      if (inAnswerBox) {
+        digit = answerBoxShortcutDigit(event);
+      } else {
+        if (event.metaKey || event.ctrlKey || event.altKey) return;
+        if (isEditableFocused(target)) return;
+        if (
+          target instanceof HTMLElement &&
+          target.closest(
+            '[role="dialog"], [aria-modal="true"], [role="menu"], [role="combobox"], [data-slot$="popup"]',
+          )
+        ) {
           return;
         }
+        digit = Number.parseInt(event.key, 10);
       }
-      const digit = Number.parseInt(altDigit ? event.code.slice(5) : event.key, 10);
       if (Number.isNaN(digit) || digit < 1 || digit > 9) return;
       const optionIndex = digit - 1;
       if (optionIndex >= activeQuestion.options.length) return;
@@ -365,8 +390,8 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                       ) : null}
                     </div>
                     {index < 9 ? (
-                      <span className="flex h-5 w-7 shrink-0 items-center justify-center sm:w-6">
-                        <Kbd>{index + 1}</Kbd>
+                      <span className="flex h-5 min-w-7 shrink-0 items-center justify-end sm:min-w-6">
+                        <Kbd>{`${shortcutBadgePrefix}${index + 1}`}</Kbd>
                       </span>
                     ) : null}
                   </>
@@ -421,4 +446,39 @@ function OptionRadio({ checked }: { checked: boolean }) {
       ) : null}
     </span>
   );
+}
+
+function isComposerEditorElement(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element &&
+    !isInSideChatPane(target) &&
+    target.closest('[data-testid="composer-editor"]') !== null
+  );
+}
+
+function subscribeToDocumentFocus(onChange: () => void) {
+  document.addEventListener("focusin", onChange);
+  document.addEventListener("focusout", onChange);
+  return () => {
+    document.removeEventListener("focusin", onChange);
+    document.removeEventListener("focusout", onChange);
+  };
+}
+
+function isAnswerBoxFocused(): boolean {
+  return isComposerEditorElement(document.activeElement);
+}
+
+// Option+digit, plus Control+digit on macOS; the digit comes from event.code. Numpad is excluded
+// (Alt+numpad enters character codes on Windows). On macOS, Option+digit that types printable
+// ASCII (UK `#`, German `[`) keeps typing; AZERTY Alt+Digit1 reports `&` off macOS and still picks.
+function answerBoxShortcutDigit(event: globalThis.KeyboardEvent): number {
+  if (event.metaKey || event.shiftKey) return Number.NaN;
+  const isMac = isMacPlatform(navigator.platform);
+  const optionDigit = event.altKey && !event.ctrlKey;
+  const controlDigit = event.ctrlKey && !event.altKey && isMac;
+  if (!optionDigit && !controlDigit) return Number.NaN;
+  if (optionDigit && isMac && /^[!-/:-~]$/.test(event.key)) return Number.NaN;
+  const match = /^Digit([1-9])$/.exec(event.code);
+  return match ? Number(match[1]) : Number.NaN;
 }
