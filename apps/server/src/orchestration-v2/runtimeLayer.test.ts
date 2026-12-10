@@ -7272,6 +7272,156 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
     }),
   );
 
+  it.effect("archives a thread its own agent archived once the turn completes", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const eventSink = yield* EventSink.EventSinkV2;
+      const threadManagement = yield* ThreadManagementService.ThreadManagementService;
+      const projectId = ProjectId.make("runtime-layer-archive-after-run-project");
+      const threadId = ThreadId.make("runtime-layer-archive-after-run-thread");
+
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("runtime-layer-archive-after-run-create"),
+        threadId,
+        projectId,
+        title: "Archive after run",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: "/tmp/runtime-layer-archive-after-run",
+      });
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("runtime-layer-archive-after-run-message"),
+        threadId,
+        messageId: MessageId.make("runtime-layer-archive-after-run-message"),
+        text: "Finish up and then archive this thread.",
+        attachments: [],
+        modelSelection,
+        dispatchMode: { type: "start_immediately" },
+      });
+      const run = (yield* orchestrator.getThreadProjection(threadId)).runs[0];
+      if (run === undefined) return yield* Effect.die(new Error("Run missing."));
+
+      const result = yield* threadManagement.archiveThread({
+        threadId,
+        commandId: CommandId.make("runtime-layer-archive-after-run-archive"),
+        byOwnAgent: true,
+      });
+      // The running turn keeps its provider session until it ends.
+      assert.deepEqual(result, { archivesWhenTurnEnds: true });
+      assert.isNull((yield* orchestrator.getThreadProjection(threadId)).thread.archivedAt);
+
+      const now = yield* DateTime.now;
+      yield* eventSink.write({
+        commandId: CommandId.make("runtime-layer-archive-after-run-completed"),
+        events: [
+          {
+            id: EventId.make("runtime-layer-archive-after-run-completed"),
+            type: "run.updated",
+            threadId,
+            runId: run.id,
+            occurredAt: now,
+            payload: { ...run, status: "completed", startedAt: now, completedAt: now },
+          },
+        ],
+      });
+      yield* orchestrator
+        .streamStoredEventsFrom({ threadId, afterSequence: 0, eventType: "thread.archived" })
+        .pipe(Stream.runHead);
+
+      const projection = yield* orchestrator.getThreadProjection(threadId);
+      assert.isNotNull(projection.thread.archivedAt);
+      assert.equal(projection.runs[0]?.status, "completed");
+    }),
+  );
+
+  it.effect("keeps a message queued behind the turn instead of archiving over it", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const eventSink = yield* EventSink.EventSinkV2;
+      const threadManagement = yield* ThreadManagementService.ThreadManagementService;
+      const projectId = ProjectId.make("runtime-layer-archive-after-run-queued-project");
+      const threadId = ThreadId.make("runtime-layer-archive-after-run-queued-thread");
+
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("runtime-layer-archive-after-run-queued-create"),
+        threadId,
+        projectId,
+        title: "Archive after run",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: "/tmp/runtime-layer-archive-after-run-queued",
+      });
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("runtime-layer-archive-after-run-queued-message"),
+        threadId,
+        messageId: MessageId.make("runtime-layer-archive-after-run-queued-message"),
+        text: "Finish up and then archive this thread.",
+        attachments: [],
+        modelSelection,
+        dispatchMode: { type: "start_immediately" },
+      });
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("runtime-layer-archive-after-run-queued-queued-message"),
+        threadId,
+        messageId: MessageId.make("runtime-layer-archive-after-run-queued-queued-message"),
+        text: "Follow-up while you work.",
+        attachments: [],
+        modelSelection,
+        dispatchMode: { type: "queue_after_active" },
+      });
+      const run = (yield* orchestrator.getThreadProjection(threadId)).runs[0];
+      if (run === undefined) return yield* Effect.die(new Error("Run missing."));
+
+      const result = yield* threadManagement.archiveThread({
+        threadId,
+        commandId: CommandId.make("runtime-layer-archive-after-run-queued-archive"),
+        byOwnAgent: true,
+      });
+      // The running turn keeps its provider session until it ends.
+      assert.deepEqual(result, { archivesWhenTurnEnds: true });
+      assert.isNull((yield* orchestrator.getThreadProjection(threadId)).thread.archivedAt);
+
+      const now = yield* DateTime.now;
+      yield* eventSink.write({
+        commandId: CommandId.make("runtime-layer-archive-after-run-queued-completed"),
+        events: [
+          {
+            id: EventId.make("runtime-layer-archive-after-run-queued-completed"),
+            type: "run.updated",
+            threadId,
+            runId: run.id,
+            occurredAt: now,
+            payload: { ...run, status: "completed", startedAt: now, completedAt: now },
+          },
+        ],
+      });
+      for (let i = 0; i < 50; i++) yield* Effect.yieldNow;
+
+      const projection = yield* orchestrator.getThreadProjection(threadId);
+      assert.isNull(projection.thread.archivedAt);
+      assert.isFalse(projection.runs.some((candidate) => candidate.status === "cancelled"));
+    }),
+  );
+
   // An unsettle on an already active thread keeps its unsettledAt, so only its event shows it.
   it.effect.each([
     {
