@@ -1545,7 +1545,7 @@ const make = Effect.gen(function* () {
     readonly runId: RunId;
   }) {
     const { run } = yield* waitForThread({ ...input, timeoutMs: SETTLE_AFTER_RUN_WAIT_MS });
-    if (run === undefined || !isTerminalRunStatus(run.status)) return;
+    if (run == null || !isTerminalRunStatus(run.status)) return;
     const records = yield* getProjectThreadRecords(input, ["runs"]);
     // Archive cancels queued and starting runs; a message queued behind this turn keeps the thread open.
     if (
