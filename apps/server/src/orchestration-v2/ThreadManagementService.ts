@@ -1652,34 +1652,36 @@ const make = Effect.gen(function* () {
     return { sequence: result.sequence };
   });
 
-  const archiveAfterRun = Effect.fn("orchestrationV2.threadManagement.archiveAfterRun")(function* (input: {
-    readonly projectId: ProjectId;
-    readonly threadId: ThreadId;
-    readonly runId: RunId;
-  }) {
-    const { run } = yield* waitForThread({ ...input, timeoutMs: SETTLE_AFTER_RUN_WAIT_MS });
-    if (run == null || !isTerminalRunStatus(run.status)) return;
-    const records = yield* getProjectThreadRecords(input, ["runs"]);
-    // Archive cancels queued and starting runs; a message queued behind this turn keeps the thread open.
-    if (
-      records.runs.some(
-        (candidate) => candidate.ordinal > run.ordinal && !isTerminalRunStatus(candidate.status),
+  const archiveAfterRun = Effect.fn("orchestrationV2.threadManagement.archiveAfterRun")(
+    function* (input: {
+      readonly projectId: ProjectId;
+      readonly threadId: ThreadId;
+      readonly runId: RunId;
+    }) {
+      const { run } = yield* waitForThread({ ...input, timeoutMs: SETTLE_AFTER_RUN_WAIT_MS });
+      if (run == null || !isTerminalRunStatus(run.status)) return;
+      const records = yield* getProjectThreadRecords(input, ["runs"]);
+      // Archive cancels queued and starting runs; a message queued behind this turn keeps the thread open.
+      if (
+        records.runs.some(
+          (candidate) => candidate.ordinal > run.ordinal && !isTerminalRunStatus(candidate.status),
+        )
       )
-    )
-      return;
-    yield* dispatch({
-      type: "thread.archive",
-      commandId: CommandId.make(`server:archive-after-run:${input.runId}`),
-      threadId: input.threadId,
-    }).pipe(
-      // Already archived, deleted, or blocked (running delegated tasks) by the time the turn ended.
-      Effect.catchTags({
-        OrchestratorDispatchError: (error) =>
-          Effect.logWarning("orchestration-v2.archive-after-run.skipped", { cause: error.cause }),
-        OrchestratorCommandPreviouslyRejectedError: () => Effect.void,
-      }),
-    );
-  });
+        return;
+      yield* dispatch({
+        type: "thread.archive",
+        commandId: CommandId.make(`server:archive-after-run:${input.runId}`),
+        threadId: input.threadId,
+      }).pipe(
+        // Already archived, deleted, or blocked (running delegated tasks) by the time the turn ended.
+        Effect.catchTags({
+          OrchestratorDispatchError: (error) =>
+            Effect.logWarning("orchestration-v2.archive-after-run.skipped", { cause: error.cause }),
+          OrchestratorCommandPreviouslyRejectedError: () => Effect.void,
+        }),
+      );
+    },
+  );
 
   const archiveThread: ThreadManagementServiceShape["archiveThread"] = Effect.fn(
     "orchestrationV2.threadManagement.archiveThread",

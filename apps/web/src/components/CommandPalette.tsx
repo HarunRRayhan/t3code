@@ -342,7 +342,7 @@ function openIntentView(
     case "threads":
       return {
         addonIcon: <MessageSquareIcon className={ADDON_ICON_CLASS} />,
-        groups: [{ value: ALL_THREADS_GROUP, label: "Threads", items: [] }],
+        groups: [{ value: ALL_THREADS_GROUP, label: resolve(msg("Threads")), items: [] }],
       };
     case "search":
     case "change-workspace-folder":
@@ -2215,7 +2215,13 @@ function OpenCommandPaletteDialog(props: {
                 },
               ]
             : currentView?.groups[0]?.value === ALL_THREADS_GROUP
-              ? [{ value: ALL_THREADS_GROUP, label: "Threads", items: pickerThreadItems }]
+              ? [
+                  {
+                    value: ALL_THREADS_GROUP,
+                    label: gt`Threads`,
+                    items: pickerThreadItems,
+                  },
+                ]
               : currentView?.groups[0]?.value.startsWith(PORT_FORWARD_GROUP_PREFIX) &&
                   portForwardItem
                 ? portForwardItem.groups

@@ -1598,12 +1598,12 @@ export function sortScopedProjectsForSidebar<
   );
 }
 
-export const SIDEBAR_STATUS_GROUPS = ["action", "working", "done"] as const;
+const SIDEBAR_STATUS_GROUPS = ["action", "working", "done"] as const;
 export type SidebarStatusGroup = (typeof SIDEBAR_STATUS_GROUPS)[number];
 export type SidebarStatusFilter = "all" | SidebarStatusGroup;
 
 /** Threads waiting on the user: an approval, a question, a plan to accept, or a guest message. */
-export function isThreadActionNeeded(
+function isThreadActionNeeded(
   thread: Pick<
     SidebarThreadSummary,
     | "hasPendingApprovals"

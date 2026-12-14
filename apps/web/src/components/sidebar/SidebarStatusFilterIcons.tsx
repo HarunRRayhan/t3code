@@ -1,3 +1,4 @@
+import { msg, useGT, useMessages } from "gt-react";
 import { BellRingIcon, CircleCheckIcon, ListIcon, ZapIcon } from "lucide-react";
 
 import { cn } from "../../lib/utils";
@@ -6,37 +7,45 @@ import { Toggle } from "../ui/toggle";
 import { useSidebarStatusFilter } from "./sidebarStatusFilter";
 
 const FILTERS = [
-  { value: "all", Icon: ListIcon, name: "All", color: "text-sidebar-foreground" },
+  { value: "all", Icon: ListIcon, name: msg("All"), color: "text-sidebar-foreground" },
   {
     value: "action",
     Icon: BellRingIcon,
-    name: "Attention",
+    name: msg("Attention"),
     color: "text-amber-600 dark:text-amber-300/90",
   },
   {
     value: "done",
     Icon: CircleCheckIcon,
-    name: "Done",
+    name: msg("Done"),
     color: "text-emerald-600 dark:text-emerald-300/90",
   },
-  { value: "working", Icon: ZapIcon, name: "Working", color: "text-sky-600 dark:text-sky-300/90" },
+  {
+    value: "working",
+    Icon: ZapIcon,
+    name: msg("Working"),
+    color: "text-sky-600 dark:text-sky-300/90",
+  },
 ] as const;
 
 /** One toggle per filter option. */
 export function SidebarStatusFilterIcons(props: {
   readonly counts: Readonly<Record<SidebarStatusFilter, number>>;
 }) {
+  const gt = useGT();
+  const m = useMessages();
   const [filter, setFilter] = useSidebarStatusFilter();
 
   return (
     <div
       role="group"
-      aria-label="Filter threads by status"
+      aria-label={gt`Filter threads by status`}
       className="mt-1 ml-1 flex items-center gap-4"
     >
       {FILTERS.map((entry) => {
         const count = props.counts[entry.value];
         const selected = filter === entry.value;
+        const name = m(entry.name);
         return (
           <Toggle
             key={entry.value}
@@ -44,8 +53,8 @@ export function SidebarStatusFilterIcons(props: {
             variant="ghost"
             pressed={selected}
             onPressedChange={() => setFilter(entry.value)}
-            aria-label={`${entry.name}: ${count}`}
-            title={entry.name}
+            aria-label={gt`${{ name }}: ${{ count }}`}
+            title={name}
           >
             <span className="relative grid place-items-center">
               <entry.Icon
