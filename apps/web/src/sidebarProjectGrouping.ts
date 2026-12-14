@@ -169,6 +169,8 @@ export function buildSidebarProjectSnapshots(
     settings: ProjectGroupingSettings;
     groupScratchProjects?: boolean;
     primaryEnvironmentId: EnvironmentId | null;
+    /** Where a group's new threads start; defaults to the primary environment. */
+    preferredEnvironmentId?: EnvironmentId | null;
     resolveEnvironmentLabel: (environmentId: EnvironmentId) => string | null;
     isDesktopLocalEnvironment?: (environmentId: EnvironmentId) => boolean;
     isWslEnvironment?: (environmentId: EnvironmentId) => boolean;
@@ -180,7 +182,7 @@ export function buildSidebarProjectSnapshots(
       projects: input.projects,
       groupScratchProjects: input.groupScratchProjects ?? false,
       settings: input.settings,
-      preferredEnvironmentId: input.primaryEnvironmentId,
+      preferredEnvironmentId: input.preferredEnvironmentId ?? input.primaryEnvironmentId,
     },
     resolve,
   ).map((group): SidebarProjectSnapshot => {

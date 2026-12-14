@@ -153,6 +153,7 @@ import {
   useEnvironmentIdentities,
   useConnectedEnvironmentIds,
   useEnvironmentMachines,
+  usePreferredEnvironmentId,
   usePrimaryEnvironmentId,
 } from "../state/environments";
 import {
@@ -891,7 +892,7 @@ function useSidebarLookups() {
   const providerEntriesByEnvironment = useAtomValue(sidebarProviderEntriesAtom);
   const projectGroups = useSidebarProjectGroups();
   const groupingSettings = useClientSettings(selectProjectGroupingSettings);
-  const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const preferredEnvironmentId = usePreferredEnvironmentId();
   const environmentLabelById = new Map(
     environments.map((environment) => [environment.environmentId, environment.label] as const),
   );
@@ -911,7 +912,7 @@ function useSidebarLookups() {
     buildProjectGroups({
       projects,
       settings: groupingSettings,
-      preferredEnvironmentId: primaryEnvironmentId,
+      preferredEnvironmentId,
       groupScratchProjects: true,
     }).flatMap((group) => {
       const members = group.members.map((member) => member.project);

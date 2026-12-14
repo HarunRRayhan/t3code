@@ -6,7 +6,11 @@ import {
   selectProjectGroupingSettings,
 } from "@t3tools/client-runtime/state/project-grouping";
 import { buildSidebarProjectSnapshots } from "../sidebarProjectGrouping";
-import { useEnvironmentIdentities, usePrimaryEnvironmentId } from "../state/environments";
+import {
+  useEnvironmentIdentities,
+  usePreferredEnvironmentId,
+  usePrimaryEnvironmentId,
+} from "../state/environments";
 import { useDelegatedUnderParent, useProjects, useQuietThreadShells } from "../state/entities";
 import { legacyProjectCwdPreferenceKey, useUiStateStore } from "../uiStateStore";
 import { useClientSettings } from "./useSettings";
@@ -22,6 +26,7 @@ export function useSidebarProjectGroups() {
   const groupingSettings = useClientSettings(selectProjectGroupingSettings);
   const environments = useEnvironmentIdentities();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const preferredEnvironmentId = usePreferredEnvironmentId();
   const resolve = useMessages();
   const orderedProjects = orderItemsByPreferredIds({
     items: projects,
@@ -41,6 +46,7 @@ export function useSidebarProjectGroups() {
       groupScratchProjects: true,
       settings: groupingSettings,
       primaryEnvironmentId,
+      preferredEnvironmentId,
       resolveEnvironmentLabel: (environmentId) => labels.get(environmentId) ?? null,
     },
     resolve,

@@ -7,6 +7,7 @@ import {
 import { Discovery } from "@t3tools/client-runtime/relay";
 import type { EnvironmentId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
+import { Atom } from "effect/reactivity";
 import { useState } from "react";
 
 import { environmentCatalog } from "../connection/catalog";
@@ -72,6 +73,23 @@ export function readEnvironmentProviders(environmentId: EnvironmentId) {
 
 export function usePrimaryEnvironmentId(): EnvironmentId | null {
   return useAtomValue(primaryEnvironmentIdAtom);
+}
+
+// New threads start on a connected Instabox box when there is one, else on this computer.
+const preferredEnvironmentIdAtom = Atom.make((get) => {
+  const connected = new Set(get(environmentSummaries.connectedEnvironmentIdsAtom));
+  const instabox = get(environmentSummaries.identitiesAtom).find(
+    ({ environmentId, label }) => connected.has(environmentId) && /^instabox-/i.test(label),
+  );
+  return instabox?.environmentId ?? get(primaryEnvironmentIdAtom);
+}).pipe(Atom.withLabel("web-preferred-environment-id"));
+
+export function usePreferredEnvironmentId(): EnvironmentId | null {
+  return useAtomValue(preferredEnvironmentIdAtom);
+}
+
+export function readPreferredEnvironmentId(): EnvironmentId | null {
+  return appAtomRegistry.get(preferredEnvironmentIdAtom);
 }
 
 export function readPrimaryEnvironmentId(): EnvironmentId | null {

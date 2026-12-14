@@ -91,6 +91,26 @@ describe("environment grouping", () => {
     expect(pickerEntry?.targetProject.id).toBe(canonical.id);
   });
 
+  it("starts a grouped project on the preferred environment when one is given", () => {
+    const local = makeProject({ id: ProjectId.make("local"), repositoryIdentity });
+    const box = makeProject({
+      id: ProjectId.make("box"),
+      environmentId: remoteEnvironmentId,
+      repositoryIdentity,
+    });
+    const build = (preferredEnvironmentId: EnvironmentId | null) =>
+      buildSidebarProjectSnapshots({
+        projects: [local, box],
+        settings: defaultGroupingSettings,
+        primaryEnvironmentId,
+        preferredEnvironmentId,
+        resolveEnvironmentLabel: () => null,
+      })[0]?.environmentId;
+
+    expect(build(null)).toBe(primaryEnvironmentId);
+    expect(build(remoteEnvironmentId)).toBe(remoteEnvironmentId);
+  });
+
   it("keeps the current environment when available and falls back otherwise", () => {
     const currentPrimary = makeProject({ repositoryIdentity });
     const currentRemote = makeProject({

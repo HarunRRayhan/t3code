@@ -36,6 +36,7 @@ import { readProjects, readThreadShell } from "../state/entities";
 import { defaultProjectFallbackReadyAtom } from "../state/projects";
 import { environmentPresentations } from "../state/presentation";
 import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
+import { readPreferredEnvironmentId } from "../state/environments";
 import { readEnvironmentScope } from "../state/session";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useThreadSelectionStore } from "../threadSelectionStore";
@@ -112,6 +113,7 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
       groupScratchProjects: true,
       settings: selectProjectGroupingSettings(getClientSettings()),
       primaryEnvironmentId: appAtomRegistry.get(primaryEnvironmentIdAtom),
+      preferredEnvironmentId: readPreferredEnvironmentId(),
       resolveEnvironmentLabel: () => null,
     });
   const canOperatePreview = (environmentId: EnvironmentId) =>
