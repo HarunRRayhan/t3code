@@ -4,11 +4,9 @@ import { T, useGT } from "gt-react";
 import { FolderOpenIcon, FolderPlusIcon, LayersIcon } from "lucide-react";
 
 import { openCommandPalette } from "../../commandPaletteBus";
-import { useClientSettings } from "../../hooks/useSettings";
 import { PageEmptyState } from "../PageEmptyState";
 import { Button } from "../ui/button";
 import { ProjectActionsSettings } from "./ProjectActionsSettings";
-import { ProjectOrderList } from "./ProjectOrderList";
 import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { SettingsScopeNotice } from "./SettingsScopeNotice";
@@ -23,9 +21,6 @@ import { textDirection } from "~/textDirection";
 export function ProjectsSettings() {
   const gt = useGT();
   const { search: value, scope, selectScope, groups } = useSettingsScope();
-  const manualOrder = useClientSettings(
-    (settings) => settings.sidebarProjectSortOrder === "manual",
-  );
   const unavailable =
     scope.kind === "unavailable" ? (
       <SettingsPageContainer>
@@ -86,7 +81,6 @@ export function ProjectsSettings() {
               </SettingsSection>
             ) : null}
             <ProjectActionsSettings />
-            {manualOrder ? <ProjectOrderList /> : null}
           </div>
         </SettingsPageContainer>
       )}

@@ -4,7 +4,6 @@ import {
   managedCapabilityDenial,
 } from "@t3tools/client-runtime/contract-labels";
 import { useAuth } from "@clerk/react";
-import { DEFAULT_SIDEBAR_PROJECT_SORT_ORDER } from "@t3tools/contracts/settings";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { FlaskConicalIcon } from "lucide-react";
 import { useState } from "react";
@@ -158,35 +157,9 @@ function BoringSidebarRow() {
       {settings.boringSidebarEnabled ? (
         <div className="mt-2 mb-2 border-l-2 border-border/60 ps-3">
           <BoringSidebarMultilineRow />
-          <BoringSidebarProjectOrderRow />
         </div>
       ) : null}
     </SettingsRow>
-  );
-}
-
-function BoringSidebarProjectOrderRow() {
-  const searchableSetting = useSearchableSetting();
-  const gt = useGT();
-  const settings = useScopedSettings();
-  const updateSettings = useUpdateScopedSettings();
-  return (
-    <SettingsRow
-      {...searchableSetting("boring-sidebar-project-order")}
-      className="px-0 py-2 sm:px-0"
-      description={gt`Number your projects and drag them into a fixed order in Settings → Projects. Agent activity won't move them.`}
-      control={
-        <Switch
-          checked={settings.sidebarProjectSortOrder === "manual"}
-          onCheckedChange={(checked) =>
-            updateSettings({
-              sidebarProjectSortOrder: checked ? "manual" : DEFAULT_SIDEBAR_PROJECT_SORT_ORDER,
-            })
-          }
-          aria-label={gt`Customize project order`}
-        />
-      }
-    />
   );
 }
 

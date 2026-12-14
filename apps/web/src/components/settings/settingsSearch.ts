@@ -587,13 +587,6 @@ const SETTINGS_SEARCH_ITEMS = [
   },
 
   {
-    id: "boring-sidebar-project-order",
-    title: "Customize project order",
-    to: "/settings/labs",
-    targetId: "boring-sidebar",
-    searchTerms: ["beta boring sidebar folder order manual drag number sort projects"],
-  },
-  {
     id: "tool-call-visibility",
     title: msg("Tool calls in chat"),
     to: "/settings/chat",
