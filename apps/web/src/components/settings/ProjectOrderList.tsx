@@ -40,9 +40,6 @@ import { ITEM_ROW_CLASSNAME } from "./itemRows";
 import { SettingsGroup } from "./SettingsGroup";
 import { useSettingsScope } from "./SettingsScopeContext";
 
-const memberKeys = (group: SidebarProjectSnapshot) =>
-  group.memberProjects.map((member) => member.physicalProjectKey);
-
 export function ProjectOrderList() {
   const groups = useSidebarProjectGroups();
   const projects = useProjects();
@@ -93,7 +90,7 @@ export function ProjectOrderList() {
     const target = findGroup(over?.id);
     // Pinned projects always sort first, so a drop across that line could not stick.
     if (!dragged || !target || dragged === target || dragged.pinned !== target.pinned) return;
-    reorderProjects(groups.flatMap(memberKeys), memberKeys(dragged), memberKeys(target));
+    reorderProjects(groups, groups.indexOf(dragged), groups.indexOf(target));
   };
 
   return (
