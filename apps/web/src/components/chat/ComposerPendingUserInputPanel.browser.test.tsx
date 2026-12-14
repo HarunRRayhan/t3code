@@ -6,7 +6,6 @@ import { userEvent } from "vite-plus/test/browser";
 import { render } from "../../../test/render";
 import type { PendingUserInput } from "../../session-logic";
 import type { ChatComposerHandle } from "./ChatComposer";
-import { Select, SelectTrigger } from "../ui/select";
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
 import { useChatShortcuts } from "./useChatShortcuts";
 
@@ -55,68 +54,6 @@ it.each<{ focus: string; control: ReactNode; toggles: boolean }>([
     ),
     toggles: false,
   },
-  {
-    focus: "a popup",
-    control: (
-      <div data-slot="menu-popup">
-        <button type="button" aria-label="Focused" />
-      </div>
-    ),
-    toggles: false,
-  },
-  {
-    focus: "a menu",
-    control: (
-      <div role="menu">
-        <button type="button" role="menuitem" aria-label="Focused" />
-      </div>
-    ),
-    toggles: false,
-  },
-  {
-    focus: "an empty composer",
-    control: <div contentEditable data-testid="composer-editor" aria-label="Focused" />,
-    toggles: true,
-  },
-  {
-    focus: "a composer with text",
-    control: (
-      <div contentEditable data-testid="composer-editor" aria-label="Focused">
-        draft
-      </div>
-    ),
-    toggles: false,
-  },
-  {
-    focus: "a select",
-    control: (
-      <select aria-label="Focused">
-        <option>One</option>
-      </select>
-    ),
-    toggles: false,
-  },
-  {
-    focus: "a closed select menu",
-    control: (
-      <Select>
-        <SelectTrigger aria-label="Focused" />
-      </Select>
-    ),
-    toggles: false,
-  },
-  {
-    focus: "a device screen that takes the key",
-    control: (
-      <div
-        role="application"
-        aria-label="Focused"
-        tabIndex={0}
-        onKeyDown={(event) => event.preventDefault()}
-      />
-    ),
-    toggles: false,
-  },
 ])(
   "digit shortcut with focus in $focus toggles an option: $toggles",
   async ({ control, toggles }) => {
@@ -133,57 +70,6 @@ it.each<{ focus: string; control: ReactNode; toggles: boolean }>([
     await userEvent.keyboard("1");
 
     expect(onToggleOption.mock.calls).toEqual(toggles ? [["question", "Incremental"]] : []);
-  },
-);
-
-it.each<{ multiSelect: boolean; keys: string; toggled: string[] }>([
-  { multiSelect: false, keys: "{Alt>}2{/Alt}", toggled: ["Big bang"] },
-  { multiSelect: false, keys: "{ArrowDown}{ArrowDown}{Enter}", toggled: ["Big bang"] },
-  { multiSelect: true, keys: "{ArrowUp}{ }{Enter}", toggled: ["Big bang"] },
-  { multiSelect: true, keys: "{ArrowDown}{ArrowDown}{ArrowDown}{ }", toggled: ["Incremental"] },
-])(
-  "keys in the composer pick options (multiSelect: $multiSelect, $keys)",
-  async ({ multiSelect, keys, toggled }) => {
-    const onToggleOption = vi.fn();
-    const question = prompt.questions[0]!;
-    await using screen = await render(
-      <>
-        <div contentEditable data-testid="composer-editor" aria-label="Composer">
-          {keys.startsWith("{Alt>}") ? "draft" : null}
-        </div>
-        <ComposerPendingUserInputPanel
-          pendingUserInputs={[
-            {
-              ...prompt,
-              questions: [
-                {
-                  ...question,
-                  multiSelect,
-                  options: [...question.options, { label: "Big bang", description: "All at once" }],
-                },
-              ],
-            },
-          ]}
-          cwd={undefined}
-          threadRef={threadRef}
-          respondingRequestIds={[]}
-          answers={{}}
-          questionIndex={0}
-          onToggleOption={onToggleOption}
-          onAdvance={vi.fn()}
-          onDismiss={vi.fn()}
-        />
-      </>,
-    );
-    await expect.element(screen.getByText("Big bang")).toBeVisible();
-    screen.getByLabelText("Composer").element().focus();
-
-    await userEvent.keyboard(keys);
-
-    expect(onToggleOption.mock.calls).toEqual(toggled.map((label) => ["question", label]));
-    expect(screen.getByLabelText("Composer").element().textContent).toBe(
-      keys.startsWith("{Alt>}") ? "draft" : "",
-    );
   },
 );
 

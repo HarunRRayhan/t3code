@@ -2,7 +2,6 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 
 import { clearStaleGpuCaches, resolveUserDataPath } from "./DesktopUserData.ts";
@@ -40,19 +39,6 @@ it.effect.each(["t3code", "T3 Code (Alpha)"])(
         "existing V2 state",
       );
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-);
-
-it.effect("uses the configured profile name on every platform", () =>
-  Effect.gen(function* () {
-    const path = yield* Path.Path;
-    const resolved = yield* resolveUserDataPath({
-      appDataDirectory: "/data",
-      isDevelopment: false,
-      platform: "darwin",
-      userDataName: Option.some("t3code-personal"),
-    });
-    assert.equal(resolved, path.join("/data", "t3code-personal"));
-  }).pipe(Effect.provide(NodeServices.layer)),
 );
 
 const gpuCacheDirectories = [

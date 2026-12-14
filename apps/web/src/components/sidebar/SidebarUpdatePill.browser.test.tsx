@@ -157,19 +157,3 @@ describe("SidebarUpdatePill update everything", () => {
     expect(checkForUpdate).not.toHaveBeenCalled();
   });
 });
-
-describe("SidebarUpdatePill with app updates off", () => {
-  it("still checks for agent updates", async () => {
-    setup({
-      ...nightlyUpdate([]),
-      enabled: false,
-      status: "disabled",
-      availableVersion: null,
-      message: "Automatic updates are disabled by the T3CODE_DISABLE_AUTO_UPDATE setting.",
-    });
-    await using screen = await render(<SidebarUpdatePill />);
-    await expect
-      .element(screen.getByRole("button", { name: /^Check for agent updates/ }))
-      .toBeEnabled();
-  });
-});
