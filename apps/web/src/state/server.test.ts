@@ -95,6 +95,30 @@ afterEach(() => {
 });
 
 describe("createShortcutKeybindingsAtom", () => {
+  it("lets a pending approval take mod+enter over a persisted composer rule", () => {
+    const harness = makeHarness({
+      primaryEnvironmentId: PRIMARY,
+      primaryConfig: config([
+        {
+          key: "mod+enter",
+          command: "composer.sendAlternate",
+          when: "composerFocus && turnRunning",
+        },
+      ]),
+    });
+    const resolve = (approvalPending: boolean) =>
+      resolveShortcutCommand(
+        { key: "Enter", metaKey: true, ctrlKey: false, shiftKey: false, altKey: false },
+        harness.keybindings(),
+        {
+          platform: "MacIntel",
+          context: { composerFocus: true, turnRunning: true, approvalPending },
+        },
+      );
+    expect(resolve(true)).toBe("approval.accept");
+    expect(resolve(false)).toBe("composer.sendAlternate");
+  });
+
   it("prefers this computer's connected environment without a primary", () => {
     const harness = makeHarness({
       localEnvironmentId: B,

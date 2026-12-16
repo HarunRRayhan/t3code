@@ -147,9 +147,16 @@ export function createShortcutKeybindingsAtom(input: {
         : [...environments.values()].find(isConnectedWithConfig);
     return source?.serverConfig?.keybindings ?? null;
   });
-  return Atom.make((get): ServerConfig["keybindings"] =>
-    mergeWithDefaultKeybindings(get(customAtom) ?? []),
-  );
+  return Atom.make((get): ServerConfig["keybindings"] => {
+    const custom = get(customAtom) ?? [];
+    const merged = mergeWithDefaultKeybindings(custom);
+    if (custom.length === 0) return merged;
+    // Approval chords go last: they must outrank a persisted composer rule on the same key, and a
+    // server without them never reorders.
+    const isApproval = (binding: { readonly command: string }) =>
+      binding.command.startsWith("approval.");
+    return [...merged.filter((binding) => !isApproval(binding)), ...merged.filter(isApproval)];
+  });
 }
 
 // Settings' presentations import this module; mirror their catalog order and
