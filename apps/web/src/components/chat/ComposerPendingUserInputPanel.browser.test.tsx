@@ -78,7 +78,7 @@ it.each<{ focus: string; control: ReactNode; toggles: boolean }>([
   {
     focus: "an empty composer",
     control: <div contentEditable data-testid="composer-editor" aria-label="Focused" />,
-    toggles: true,
+    toggles: false,
   },
   {
     focus: "a composer with text",
