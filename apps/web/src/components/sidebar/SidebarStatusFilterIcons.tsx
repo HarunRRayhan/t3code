@@ -1,3 +1,4 @@
+import { useGT } from "gt-react";
 import { BellRingIcon, CircleCheckIcon, ListIcon, ZapIcon } from "lucide-react";
 
 import { cn } from "../../lib/utils";
@@ -26,12 +27,13 @@ const FILTERS = [
 export function SidebarStatusFilterIcons(props: {
   readonly counts: Readonly<Record<SidebarStatusFilter, number>>;
 }) {
+  const gt = useGT();
   const [filter, setFilter] = useSidebarStatusFilter();
 
   return (
     <div
       role="group"
-      aria-label="Filter threads by status"
+      aria-label={gt`Filter threads by status`}
       className="mt-1 ml-1 flex items-center gap-4"
     >
       {FILTERS.map((entry) => {
