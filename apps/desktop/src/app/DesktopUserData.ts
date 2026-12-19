@@ -35,6 +35,7 @@ export class DesktopUserDataInitializationError extends Schema.TaggedError<Deskt
 export const resolveUserDataPath = Effect.fn("desktop.userData.resolveUserDataPath")(
   function* (input: {
     readonly appDataDirectory: string;
+    readonly userDataDirectoryOverride?: string | undefined;
     readonly isDevelopment: boolean;
     readonly platform: NodeJS.Platform;
     // Lets a separately branded build keep a profile that never collides with another install.
@@ -45,6 +46,9 @@ export const resolveUserDataPath = Effect.fn("desktop.userData.resolveUserDataPa
     const customName = input.userDataName ?? Option.none();
     if (!input.isDevelopment && Option.isSome(customName)) {
       return path.join(input.appDataDirectory, customName.value);
+    }
+    if (input.isDevelopment && input.userDataDirectoryOverride !== undefined) {
+      return path.resolve(input.userDataDirectoryOverride);
     }
     const names = input.isDevelopment
       ? { current: "t3code-dev", legacy: "T3 Code (Dev)" }
