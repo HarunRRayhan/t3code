@@ -114,7 +114,7 @@ An agent can also designate a PR for review when it launches a dedicated thread.
 
 ## Find and reference work
 
-The four status tabs under the sidebar search show all threads or narrow the list to those that need your attention, are done, or are working. The number before each label counts its threads. `Alt+Shift+1` through `Alt+Shift+4` pick All, Attention, Done, and Working. Settled threads stay listed whatever you pick.
+The four status tabs under the sidebar search show all threads or narrow the list to those that need your attention, are done, or are working. The number after each label counts its threads. `Alt+Shift+1` through `Alt+Shift+4` pick All, Attention, Done, and Working. Settled threads stay listed whatever you pick.
 
 - **Command palette** (`Cmd/Ctrl+K`): Searches threads across connected environments by title, branch, PR, project, and message contents (use `"exact phrase"` for exact matches). On mobile, use the thread list search (or `Cmd+K` on iPad with a keyboard).
 - **Copy reference**: Copies the linked PR URL if one exists, otherwise a thread link that pastes into any composer as a thread chip. Use **Copy link** in the thread menu (or **Copy thread** on mobile) to force a thread link, or **Copy other → Thread ID** for scripts and the `t3` CLI.

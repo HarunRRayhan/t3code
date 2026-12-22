@@ -11,7 +11,7 @@ const FILTERS = [
   { value: "working", color: "text-sky-600 dark:text-sky-300/90" },
 ] as const;
 
-/** One text tab per filter option, count first. */
+/** One text tab per filter option, count after. */
 export function SidebarStatusFilterTabs(props: {
   readonly counts: Readonly<Record<SidebarStatusFilter, number>>;
 }) {
@@ -50,8 +50,8 @@ export function SidebarStatusFilterTabs(props: {
                   : "text-sidebar-muted-foreground",
               )}
             >
-              <span className="font-bold tabular-nums">{count > 99 ? "99+" : count}</span>{" "}
-              {names[entry.value]}
+              {names[entry.value]}{" "}
+              <span className="font-bold tabular-nums">({count > 99 ? "99+" : count})</span>
             </span>
           </Toggle>
         );
