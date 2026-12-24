@@ -17,6 +17,7 @@ import { sourceControlClients } from "@t3tools/client-runtime/source-control-cli
 import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
 import { queuedRunEditBlockedReason } from "@t3tools/client-runtime/queued-run-edit";
 import { ScrollToEndButton, WorkspaceFileDropOverlay } from "./chat/TimelineOverlays";
+import { TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR } from "./chat/composerFocusRedirect";
 import { usePasteToFocusComposer } from "./chat/usePasteToFocusComposer";
 import { useFocusComposerOnThreadOpen } from "./chat/useFocusComposerOnThreadOpen";
 import {
@@ -3323,8 +3324,23 @@ export default function ChatView(props: ChatViewProps) {
     const target =
       answerableApproval ??
       (childApprovalAnswerable() ? answerableChildApproval?.approval : undefined);
-    // A provider that lists its own options may not offer this decision.
-    if (!target || target.options?.some((option) => option.decision === decision) === false)
+    if (
+      !target ||
+      event.isComposing ||
+      event.keyCode === 229 ||
+      // A dialog or menu may cover the approval; a chord must not answer it unseen.
+      // A side chat in a narrow-layout sheet is covered by nothing but its own sheet.
+      Array.from(ownerDocument.querySelectorAll(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR)).some(
+        (layer) =>
+          !(
+            embedded &&
+            layer.matches('[data-slot="sheet-popup"]') &&
+            layer.contains(ownerDocument.activeElement)
+          ),
+      ) ||
+      // A provider that lists its own options may not offer this decision.
+      target.options?.some((option) => option.decision === decision) === false
+    )
       return false;
     if (event.repeat) return;
     if (answerableApproval !== null) {
