@@ -405,7 +405,11 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       const persisted = yield* readKeybindingsConfig(keybindingsConfigPath);
       assert.isFalse(persisted.some((entry) => entry.command === "terminal.toggle"));
       assert.isTrue(persisted.some((entry) => entry.command === "script.custom-action.run"));
-      assert.deepEqual(JSON.parse(yield* fs.readFileString(keybindingsConfigPath)).at(-1), custom);
+      // Fork: approval chords are appended after persisted rules.
+      const raw: Array<{ command: string }> = JSON.parse(
+        yield* fs.readFileString(keybindingsConfigPath),
+      );
+      assert.deepEqual(raw.findLast((entry) => !entry.command.startsWith("approval.")), custom);
 
       assert.isTrue(
         messages.some((message) =>
