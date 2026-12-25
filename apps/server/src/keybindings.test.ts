@@ -409,7 +409,10 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       const raw: Array<{ command: string }> = JSON.parse(
         yield* fs.readFileString(keybindingsConfigPath),
       );
-      assert.deepEqual(raw.findLast((entry) => !entry.command.startsWith("approval.")), custom);
+      assert.deepEqual(
+        raw.findLast((entry) => !entry.command.startsWith("approval.")),
+        custom,
+      );
 
       assert.isTrue(
         messages.some((message) =>
