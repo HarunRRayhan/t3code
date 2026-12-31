@@ -17,6 +17,7 @@ import { sourceControlClients } from "@t3tools/client-runtime/source-control-cli
 import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
 import { queuedRunEditBlockedReason } from "@t3tools/client-runtime/queued-run-edit";
 import { ScrollToEndButton, WorkspaceFileDropOverlay } from "./chat/TimelineOverlays";
+import { TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR } from "./chat/composerFocusRedirect";
 import { usePasteToFocusComposer } from "./chat/usePasteToFocusComposer";
 import { useFocusComposerOnThreadOpen } from "./chat/useFocusComposerOnThreadOpen";
 import {
@@ -337,7 +338,11 @@ import {
 import { holdBrowserTraceUploads } from "../state/browserTraceUpload";
 import { hostEnvironmentIdAtom } from "../state/primaryEnvironment";
 import { FORK_UNAVAILABLE } from "@t3tools/client-runtime/state/composer-dispatch";
-import { environmentThreadDetails, threadEnvironment } from "../state/threads";
+import {
+  childThreadApprovalsAtom,
+  environmentThreadDetails,
+  threadEnvironment,
+} from "../state/threads";
 import {
   resolveProviderMentionSkillsForCwd,
   resolveProvidersForCwd,
@@ -3364,6 +3369,69 @@ export default function ChatView(props: ChatViewProps) {
     setTerminalUiLaunchContext(null);
   }
 
+  // The typing guard holds approvals while the user types, so a chord never answers one unseen.
+  const answerableApproval =
+    activePendingApproval !== null &&
+    activePendingApproval.responseCapability === "live" &&
+    !respondingRequestIds.includes(activePendingApproval.requestId) &&
+    !heldApprovalRequestIds.has(activePendingApproval.requestId)
+      ? activePendingApproval
+      : null;
+  // With no approval of its own, the chord answers the first sub-agent approval shown above the composer.
+  const childApprovals = useAtomValue(childThreadApprovalsAtom(activeThreadRef));
+  const respondToChildApproval = useAtomCommand(threadEnvironment.respondToApproval, {
+    reportFailure: false,
+  });
+  const childApprovalRequestIds = childApprovals.map((entry) => entry.approval.requestId);
+  const answerableChildApproval =
+    answerableApproval !== null
+      ? null
+      : (childApprovals.find(
+          (entry) =>
+            entry.approval.responseCapability === "live" &&
+            !heldApprovalRequestIds.has(entry.approval.requestId) &&
+            readEnvironmentScope(entry.thread.environmentId, AuthOrchestrationOperateScope),
+        ) ?? null);
+  const respondingChildApprovalIds = useRef(new Set<string>());
+  // A draft holds sub-agent approvals like the typing guard holds the thread's own: the chord stays a send.
+  const childApprovalAnswerable = () =>
+    answerableChildApproval !== null &&
+    promptRef.current.trim() === "" &&
+    !respondingChildApprovalIds.current.has(answerableChildApproval.approval.requestId);
+  const answerApprovalByShortcut = (event: KeyboardEvent, decision: "accept" | "decline") => {
+    const target =
+      answerableApproval ??
+      (childApprovalAnswerable() ? answerableChildApproval?.approval : undefined);
+    if (
+      !target ||
+      event.isComposing ||
+      event.keyCode === 229 ||
+      // A dialog or menu may cover the approval; a chord must not answer it unseen.
+      // A side chat in a narrow-layout sheet is covered by nothing but its own sheet.
+      Array.from(ownerDocument.querySelectorAll(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR)).some(
+        (layer) =>
+          !(
+            embedded &&
+            layer.matches('[data-slot="sheet-popup"]') &&
+            layer.contains(ownerDocument.activeElement)
+          ),
+      ) ||
+      // A provider that lists its own options may not offer this decision.
+      target.options?.some((option) => option.decision === decision) === false
+    )
+      return false;
+    if (event.repeat) return;
+    if (answerableApproval !== null) {
+      void onRespondToApprovalStable(answerableApproval.requestId, decision);
+    } else if (answerableChildApproval !== null) {
+      const requestId = answerableChildApproval.approval.requestId;
+      respondingChildApprovalIds.current.add(requestId);
+      void respondToChildApproval({
+        environmentId: answerableChildApproval.thread.environmentId,
+        input: { threadId: answerableChildApproval.thread.threadId, requestId, decision },
+      }).finally(() => respondingChildApprovalIds.current.delete(requestId));
+    }
+  };
   const getShortcutContext = (target?: EventTarget | null) => {
     // Each window has its own focus: a thread pop-out's terminal and panel are in its window.
     const activeElement = ownerDocument.activeElement;
@@ -3393,6 +3461,7 @@ export default function ChatView(props: ChatViewProps) {
         prompt: promptRef.current,
       }),
       composerRequiresModifier: composerRequiresModifier(settings.sendShortcut, promptRef.current),
+      approvalPending: answerableApproval !== null || childApprovalAnswerable(),
       isWeb: !isElectron,
       isDesktop: isElectron,
     };
@@ -3499,6 +3568,8 @@ export default function ChatView(props: ChatViewProps) {
         }
         if (!event.repeat && composerRef.current?.requestStop() !== true) void onInterruptStable();
       },
+      "approval.accept": ({ event }) => answerApprovalByShortcut(event, "accept"),
+      "approval.decline": ({ event }) => answerApprovalByShortcut(event, "decline"),
     },
     fallback: (command) => {
       const scriptId = projectScriptIdFromCommand(command);
@@ -4653,6 +4724,7 @@ export default function ChatView(props: ChatViewProps) {
                                 activePendingApproval={activePendingApproval}
                                 pendingApprovals={pendingApprovals}
                                 onHeldRequestIdsChange={onHeldRequestIdsChange}
+                                childApprovalRequestIds={childApprovalRequestIds}
                                 pendingUserInputs={pendingUserInputs}
                                 activePendingIsResponding={activePendingIsResponding}
                                 respondingRequestIds={respondingRequestIds}

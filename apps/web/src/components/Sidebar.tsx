@@ -46,6 +46,7 @@ import {
 import {
   createMemoizedSettledThreadSorter,
   deriveThreadListShelves,
+  filterVisibleThreadListThreads,
   partitionThreadList,
   PROJECT_FOLDER_PREVIEW_COUNT,
   resolveOlderSettledScopes,
@@ -224,6 +225,8 @@ import {
   planSidebarGroupMove,
   planSidebarThreadDrop,
   resolveAdjacentThreadId,
+  resolveThreadJumpTarget,
+  threadJumpNumberByKey,
   resolveSidebarSweepKeys,
   resolveSidebarDropTarget,
   resolveSidebarDropVerb,
@@ -239,7 +242,12 @@ import {
   useThreadJumpHintsVisible,
   type SidebarListItem,
   type SidebarSection,
+  resolveSidebarStatusGroup,
+  matchesSidebarStatusFilter,
+  type SidebarStatusFilter,
 } from "./Sidebar.logic";
+import { useSidebarStatusFilter } from "./sidebar/sidebarStatusFilter";
+import { SidebarStatusFilterTabs } from "./sidebar/SidebarStatusFilterTabs";
 import {
   createSidebarCollisionDetection,
   createSidebarSortingStrategy,
@@ -460,6 +468,7 @@ interface SidebarThreadPartitionInput {
   readonly optimisticDrop: SidebarOptimisticDrop | null;
   readonly renamingRow: SidebarRenamingRow | null;
   readonly workingShelfEnabled: boolean;
+  readonly statusFilter: SidebarStatusFilter;
   /** Boring mode: folders list active threads by the user's latest message. */
   readonly sortActiveBySend: boolean;
   // Snooze wakes and the Working shelf's exit grace depend on the clock, so the
@@ -621,6 +630,7 @@ function useSidebarThreads(input: {
       ? settledTail.count
       : THREAD_LIST_SETTLED_INITIAL_COUNT;
 
+  const [statusFilter] = useSidebarStatusFilter();
   const partition = partitionSidebarThreads({
     threads,
     scopedProjectKeys,
@@ -630,6 +640,7 @@ function useSidebarThreads(input: {
     optimisticDrop,
     renamingRow,
     workingShelfEnabled,
+    statusFilter,
     sortActiveBySend: folderGroups !== null,
     clockKey: `${snoozeWakeClock}:${inboxReturnsVersion}`,
   });
@@ -781,10 +792,28 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     sortActiveBySend,
   } = input;
   const preciseNow = new Date().toISOString();
+  // Settled threads stay listed: the filter narrows the active list, not the shelf of finished work.
+  const listable = filterVisibleThreadListThreads(threads, {
+    scopedProjectKeys,
+    delegatedUnderParent,
+  });
+  const unsettled = listable.filter((thread) => thread.settledOverride !== "settled");
+  const statusCounts: Record<SidebarStatusFilter, number> = {
+    all: unsettled.length,
+    action: 0,
+    working: 0,
+    done: 0,
+  };
+  for (const thread of unsettled) statusCounts[resolveSidebarStatusGroup(thread)] += 1;
+  const statusFilteredThreads = listable.filter(
+    (thread) =>
+      thread.settledOverride === "settled" ||
+      matchesSidebarStatusFilter(input.statusFilter, thread),
+  );
   const inboxObservation = inboxReturns.observe(workingShelfEnabled ? threads : null);
   // Availability gates dragging only; sorting stays consistent across clients.
   const partition = partitionThreadList({
-    threads,
+    threads: statusFilteredThreads,
     now: preciseNow,
     scopedProjectKeys,
     delegatedUnderParent,
@@ -866,6 +895,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     snoozedThreads: partition.snoozedThreads,
     settledThreads: partition.settledThreads,
     visibleThreads: partition.visibleThreads,
+    statusCounts,
     searchableThreads: partition.searchableThreads,
     snoozeNow: preciseNow,
     inboxReturnAt: inboxObservation.returnedAt,
@@ -1537,6 +1567,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     sectionByThreadKey,
     pinnedKeys,
     activeKeys,
+    statusCounts,
   } = useSidebarThreads({
     projectScopeKey,
     scopedProjectKeys,
@@ -1731,16 +1762,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const routeDraftRowKey = `draft:${routeDraftIdForRows}`;
   const routeRowKey = draftIdByRowKey.has(routeDraftRowKey) ? routeDraftRowKey : routeRowThreadKey;
 
-  const jumpLabelByKey = (() => {
-    const mapping = new Map<string, string>();
-    for (const [index, rowKey] of orderedRowKeys.entries()) {
-      const jumpCommand = threadJumpCommandForIndex(index);
-      if (!jumpCommand) break;
-      const label = shortcutLabelForCommand(keybindings, jumpCommand);
-      if (label) mapping.set(rowKey, label);
-    }
-    return mapping;
-  })();
+  const jumpLabelByKey = new Map<string, string>();
+  for (const [rowKey, jumpNumber] of threadJumpNumberByKey(orderedRowKeys)) {
+    const jumpCommand = threadJumpCommandForIndex(jumpNumber - 1);
+    const label = jumpCommand ? shortcutLabelForCommand(keybindings, jumpCommand) : null;
+    if (label) jumpLabelByKey.set(rowKey, label);
+  }
+  // Row numbers are list positions; shortcuts only reach some of them.
+  const threadNumberByKey = new Map(orderedRowKeys.map((key, index) => [key, index + 1]));
 
   const navigateToThread = (threadRef: ScopedThreadRef, state?: HistoryState) => {
     if (useThreadSelectionStore.getState().selectedThreadKeys.size > 0) {
@@ -3801,7 +3830,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         return;
       }
       if (jumpIndex === null) return;
-      navigateToRowKey(orderedRowKeys[jumpIndex] ?? null);
+      const jumpTarget = resolveThreadJumpTarget(orderedRowKeys, jumpIndex + 1);
+      if (jumpTarget?.kind === "picker") {
+        event.preventDefault();
+        event.stopPropagation();
+        openCommandPalette({ open: "threads" });
+        return;
+      }
+      navigateToRowKey(jumpTarget?.threadKey ?? null);
     };
     const onCaptureKeyDown = (event: KeyboardEvent) => onWindowKeyDown(event, true);
     const onBubbleKeyDown = (event: KeyboardEvent) => onWindowKeyDown(event, false);
@@ -3970,6 +4006,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 </SharedTooltipTrigger>
               </div>
             ) : null}
+            <SidebarStatusFilterTabs counts={statusCounts} />
           </SidebarGroup>
         }
       >
@@ -4245,6 +4282,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           isRouteThread={routeThreadKey === threadKey}
                           readOpensPullRequestsInRightPanel={readOpensPullRequestsInRightPanel}
                           jumpLabel={showJumpHints ? (jumpLabelByKey.get(threadKey) ?? null) : null}
+                          threadNumber={threadNumberByKey.get(threadKey) ?? null}
                           environmentLabel={environmentLabelById.get(thread.environmentId) ?? null}
                           environmentMachine={
                             environmentMachineById.get(thread.environmentId) ?? "server"

@@ -117,6 +117,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
     optionValue: string;
   } | null>(null);
   const [collapsedQuestionId, setCollapsedQuestionId] = useState<string | null>(null);
+  const [highlight, setHighlight] = useState<{ questionId: string; index: number } | null>(null);
   // Keep question identity stable for its shortcut listener.
   const progress = derivePendingUserInputProgress(prompt.questions, answers, questionIndex);
   const activeQuestion = progress.activeQuestion;
@@ -126,6 +127,8 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
     (option) =>
       !customAnswerActive && progress.selectedOptionValues.includes(option.value ?? option.label),
   );
+  const highlightedIndex =
+    highlight && highlight.questionId === activeQuestion?.id ? highlight.index : -1;
   const isCollapsed = collapsedQuestionId !== null && collapsedQuestionId === activeQuestion?.id;
 
   if (
@@ -187,6 +190,23 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   };
 
   const selectOptionFromShortcut = useEffectEvent(handleOptionSelection);
+  const navigateFromShortcut = useEffectEvent((key: string): boolean => {
+    const count = activeQuestion?.options.length ?? 0;
+    if (!activeQuestion || count === 0) return false;
+    if (key === "ArrowDown" || key === "ArrowUp") {
+      const step = key === "ArrowDown" ? 1 : -1;
+      const from = highlightedIndex === -1 ? (step === 1 ? -1 : count) : highlightedIndex;
+      setHighlight({ questionId: activeQuestion.id, index: (from + step + count) % count });
+      return true;
+    }
+    const option = activeQuestion.options[highlightedIndex];
+    // Multi-select leaves Enter to the composer, which submits the toggled answers.
+    if (!option || !(key === " " || (key === "Enter" && !activeQuestion.multiSelect))) {
+      return false;
+    }
+    handleOptionSelection(activeQuestion.id, option.value ?? option.label);
+    return true;
+  });
   const backgroundThread = use(BackgroundThreadContext);
   const shortcutOptionCount =
     activeQuestion && !responseDisabled && !isCollapsed && !backgroundThread
@@ -203,16 +223,34 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
         : "Alt+"
       : "";
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes a document keydown listener for digit shortcuts while a question is answerable
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes a document keydown listener for digit and arrow shortcuts while a question is answerable
   useEffect(() => {
     if (!activeQuestion || shortcutOptionCount === 0) return;
     const handler = (event: globalThis.KeyboardEvent) => {
-      if (event.defaultPrevented) return;
+      if (event.defaultPrevented || event.isComposing) return;
       const target = event.target;
       if (isInSideChatPane(target)) return;
+      const inAnswerBox = isComposerEditorElement(target);
+      // Arrows, Space and Enter move through the options while the answer box is empty or nothing is focused.
+      if (
+        (inAnswerBox || target === document.body) &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.shiftKey &&
+        !event.altKey &&
+        !(
+          inAnswerBox &&
+          (target as Element).closest('[data-testid="composer-editor"]')?.textContent?.trim()
+        ) &&
+        navigateFromShortcut(event.key)
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
       // Focus starts in the answer box, where a bare digit types, so a modifier selects there.
       let digit: number;
-      if (isComposerEditorElement(target)) {
+      if (inAnswerBox) {
         digit = answerBoxShortcutDigit(event);
       } else {
         if (event.metaKey || event.ctrlKey || event.altKey) return;
@@ -237,8 +275,17 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
       if (event.repeat) return;
       selectOptionFromShortcut(activeQuestion.id, option.value ?? option.label);
     };
+    // Capture runs before the composer editor, which would otherwise take Enter as submit.
+    // Bubble phase lets a focused control that took the key veto it; only Option+digit needs to beat the editor.
+    const handleOptionDigit = (event: globalThis.KeyboardEvent) => {
+      if (event.altKey && /^Digit[1-9]$/.test(event.code)) handler(event);
+    };
     ownerDocument.addEventListener("keydown", handler);
-    return () => ownerDocument.removeEventListener("keydown", handler);
+    ownerDocument.addEventListener("keydown", handleOptionDigit, true);
+    return () => {
+      ownerDocument.removeEventListener("keydown", handler);
+      ownerDocument.removeEventListener("keydown", handleOptionDigit, true);
+    };
   }, [activeQuestion, shortcutOptionCount, ownerDocument]);
 
   if (!activeQuestion) {
@@ -364,6 +411,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                     questionTextAlign,
                     "group flex w-full items-start gap-2.5 rounded-md bg-transparent py-1.5 ps-2 sm:ps-1.5 outline-none transition-colors duration-150 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary/25",
                     isSelected ? "text-foreground" : "text-foreground/70 hover:bg-muted/30",
+                    index === highlightedIndex && "bg-muted/30 ring-1 ring-inset ring-primary/25",
                     (disabled || isResponding) && "opacity-50 cursor-not-allowed",
                     !disabled && !isResponding && "cursor-pointer",
                   );

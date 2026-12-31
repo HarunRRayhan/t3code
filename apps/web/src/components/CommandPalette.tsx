@@ -321,6 +321,7 @@ import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 const EMPTY_BROWSE_ENTRIES: FilesystemBrowseResult["entries"] = [];
 const ADD_PROJECT_ENTRY_GROUP = "add-project";
 const NEW_THREAD_IN_GROUP = "projects";
+const ALL_THREADS_GROUP = "all-threads";
 const latestProjectOpen = new Map<DraftId | null, symbol>();
 
 /** The submenu an open intent starts in; its groups resolve while rendering. */
@@ -343,6 +344,11 @@ function openIntentView(
       return {
         addonIcon: <PaletteIcon className={ADDON_ICON_CLASS} />,
         groups: [{ value: "themes", label: resolve(msg("Change theme")), items: [] }],
+      };
+    case "threads":
+      return {
+        addonIcon: <MessageSquareIcon className={ADDON_ICON_CLASS} />,
+        groups: [{ value: ALL_THREADS_GROUP, label: resolve(msg("Threads")), items: [] }],
       };
     case "search":
     case "change-workspace-folder":
@@ -1152,6 +1158,12 @@ function OpenCommandPaletteDialog(props: {
         (left.threadSearch ? threadRecentUse(left.threadSearch) : 0),
     )
     .slice(0, RECENT_THREAD_LIMIT);
+
+  const pickerThreadItems = allThreadItems.toSorted(
+    (left, right) =>
+      (right.threadSearch ? threadRecentUse(right.threadSearch) : 0) -
+      (left.threadSearch ? threadRecentUse(left.threadSearch) : 0),
+  );
 
   const pushPaletteView = useStableCallback((view: CommandPaletteView): void => {
     viewGeneration.current += 1;
@@ -2194,13 +2206,16 @@ function OpenCommandPaletteDialog(props: {
                   items: projectThreadItems.length > 0 ? projectThreadItems : [addProjectAction],
                 },
               ]
-            : currentView?.groups[0]?.value.startsWith(PORT_FORWARD_GROUP_PREFIX) && portForwardItem
-              ? portForwardItem.groups
-              : currentView?.groups[0]?.value === "themes"
-                ? changeThemeItem.groups
-                : currentView?.groups[0]?.value === "appearance"
-                  ? changeAppearanceItem.groups
-                  : (currentView?.groups ?? rootGroups);
+            : currentView?.groups[0]?.value === ALL_THREADS_GROUP
+              ? [{ value: ALL_THREADS_GROUP, label: gt`Threads`, items: pickerThreadItems }]
+              : currentView?.groups[0]?.value.startsWith(PORT_FORWARD_GROUP_PREFIX) &&
+                  portForwardItem
+                ? portForwardItem.groups
+                : currentView?.groups[0]?.value === "themes"
+                  ? changeThemeItem.groups
+                  : currentView?.groups[0]?.value === "appearance"
+                    ? changeAppearanceItem.groups
+                    : (currentView?.groups ?? rootGroups);
 
   const isLinkedThreadSearch =
     linkedThreadSearch?.linkedThreads !== undefined && deferredQuery === linkedThreadSearch.query;

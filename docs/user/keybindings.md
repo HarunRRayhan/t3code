@@ -46,6 +46,8 @@ Join modifiers and keys with `+` (`mod`, `cmd`/`meta`, `ctrl`/`control`, `alt`/`
 
 Available context keys: `terminalFocus`, `terminalOpen`, `previewFocus`, `previewOpen`, `rightPanelOpen`, `modelPickerOpen`, `usagePageOpen`, `composerFocus`, `draftThreadRoute`, `turnRunning`, `composerEmpty`, `editableFocus`, `isMac`, `isWeb`, `isDesktop`. Unknown keys evaluate to `false`.
 
+`mod+1`–`mod+9` jump to threads in sidebar order. `mod+9` always goes to the last thread; with more than nine threads, `mod+8` opens a searchable thread picker instead. In the grouped sidebar each thread shows its list position, which is not its shortcut.
+
 Combine with `!`, `&&`, `||`, and parentheses:
 
 ```json
