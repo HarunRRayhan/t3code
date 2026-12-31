@@ -169,6 +169,22 @@ describe("SidebarUpdatePill update everything", () => {
   });
 });
 
+describe("SidebarUpdatePill with app updates off", () => {
+  it("still checks for agent updates", async () => {
+    setup({
+      ...nightlyUpdate([]),
+      enabled: false,
+      status: "disabled",
+      availableVersion: null,
+      message: "Automatic updates are disabled by the T3CODE_DISABLE_AUTO_UPDATE setting.",
+    });
+    await using screen = await render(<SidebarUpdatePill />);
+    await expect
+      .element(screen.getByRole("button", { name: /^Check for agent updates/ }))
+      .toBeEnabled();
+  });
+});
+
 describe("SidebarUpdatePill install", () => {
   it("moves the release notes into the install dialog when a screen reader opens it", async () => {
     using _bridge = stubGlobal("desktopBridge", { getLocalEnvironmentBootstraps: () => [] });

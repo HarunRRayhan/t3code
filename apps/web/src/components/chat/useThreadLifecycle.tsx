@@ -58,6 +58,8 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { titleRegenerationToast } from "../threadTitleRegenerationToast";
 import { newMessageId } from "~/lib/utils";
 import { buildThreadRouteParams } from "../../threadRoutes";
+import { readLocalApi } from "../../localApi";
+import { settlePromise } from "@t3tools/client-runtime/state/runtime";
 import { getClientSettings } from "../../hooks/useSettings";
 import { eventDocument, useOwnerWindow } from "../../lib/ownerWindow";
 import { popOutThread, useReturnToMainWindow } from "../../threadPopoutActions";
@@ -214,7 +216,14 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
   const navigate = useNavigate();
   const view = useOwnerWindow();
   const router = useRouter();
-  const { settleThread, pinThread, confirmAndUnpinThread, markThreadUnread } = useThreadActions();
+  const {
+    settleThread,
+    pinThread,
+    confirmAndUnpinThread,
+    archiveThread,
+    confirmAndDeleteThread,
+    markThreadUnread,
+  } = useThreadActions();
   const returnToMainWindow = useReturnToMainWindow();
   const canWriteSourceControl = useEnvironmentScope(environmentId, AuthSourceControlWriteScope);
   const canTriageThread = !useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
@@ -826,6 +835,49 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
             : messages(msg("Failed to pin thread")),
         ),
       );
+    },
+    "thread.archive": ({ event }) => {
+      if (eventDocument(event).querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR) !== null)
+        return false;
+      if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return false;
+      if (!activeThreadShell || !activeThreadRef || !serverConfigLoaded) return;
+      if (event.repeat) return;
+      const { title } = activeThreadShell;
+      const threadRef = activeThreadRef;
+      // archiveThread reads the store shell, which can omit idle subagents; it would no-op silently.
+      if (readThreadShell(threadRef) === null) {
+        toastManager.add(
+          stackedThreadToast({
+            type: "error",
+            title: messages(msg("Failed to archive thread")),
+            description: messages(msg("This thread can't be archived from here.")),
+          }),
+        );
+        return;
+      }
+      void (async () => {
+        const localApi = readLocalApi();
+        if (getClientSettings().confirmThreadArchive && localApi) {
+          const confirmed = await settlePromise(() =>
+            localApi.dialogs.confirm(messages(msg`Archive thread "${{ title }}"?`)),
+          );
+          if (confirmed._tag === "Failure" || !confirmed.value) return;
+        }
+        return archiveThread(threadRef).then(
+          toastThreadActionFailure(messages(msg("Failed to archive thread"))),
+        );
+      })();
+    },
+    "thread.delete": ({ event }) => {
+      if (eventDocument(event).querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR) !== null)
+        return false;
+      if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return false;
+      if (!activeThreadShell || !activeThreadRef || !serverConfigLoaded) return;
+      if (!event.repeat) {
+        void confirmAndDeleteThread(activeThreadRef, activeThreadShell.title).then(
+          toastThreadActionFailure(messages(msg("Failed to delete thread"))),
+        );
+      }
     },
     // In the main window it opens the thread's own window; in that window it is the way back.
     "thread.popout": ({ event }) => {

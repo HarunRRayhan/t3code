@@ -278,6 +278,29 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       }).pipe(Effect.provide(layerKeybindings())),
   );
 
+  it.effect("backfills approval chords after existing rules", () =>
+    Effect.gen(function* () {
+      const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
+      const keybindings = yield* Keybindings.Keybindings;
+      const existing = {
+        key: "mod+enter",
+        command: "composer.sendAlternate",
+        when: "composerFocus && turnRunning",
+      } as const;
+      yield* writeKeybindingsConfig(keybindingsConfigPath, [existing]);
+
+      yield* keybindings.syncDefaultKeybindingsOnStartup;
+      const commands = (yield* readKeybindingsConfig(keybindingsConfigPath)).map(
+        (entry) => entry.command,
+      );
+      assert.deepStrictEqual(commands.slice(-3), [
+        "composer.sendAlternate",
+        "approval.accept",
+        "approval.decline",
+      ]);
+    }).pipe(Effect.provide(layerKeybindings())),
+  );
+
   it.effect("moves the saved Ctrl+Tab defaults to sidebar order only once", () =>
     Effect.gen(function* () {
       const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
@@ -406,7 +429,14 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       const persisted = yield* readKeybindingsConfig(keybindingsConfigPath);
       assert.isFalse(persisted.some((entry) => entry.command === "terminal.toggle"));
       assert.isTrue(persisted.some((entry) => entry.command === "script.custom-action.run"));
-      assert.deepEqual(JSON.parse(yield* fs.readFileString(keybindingsConfigPath)).at(-1), custom);
+      // Fork: approval chords are appended after persisted rules.
+      const raw: Array<{ command: string }> = JSON.parse(
+        yield* fs.readFileString(keybindingsConfigPath),
+      );
+      assert.deepEqual(
+        raw.findLast((entry) => !entry.command.startsWith("approval.")),
+        custom,
+      );
 
       assert.isTrue(
         messages.some((message) =>

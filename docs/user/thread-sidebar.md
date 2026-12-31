@@ -20,6 +20,8 @@ For a missing workspace, restore it and choose **Check again**, **Choose folder*
 
 ## Find and organize work
 
+The four status tabs under the sidebar search show all threads or narrow the list to those that need your attention, are done, or are working. The number after each label counts its threads. `Alt+Shift+1` through `Alt+Shift+4` pick All, Attention, Done, and Working. Settled threads stay listed whatever you pick.
+
 - Search by title, branch, PR, project or message with `Cmd/Ctrl+K` or mobile thread search. Quote an exact phrase. Missing results? On web or desktop check **Projects → All environments** beside Search. Drag the left window edge to restore a hidden sidebar.
 - **Copy reference** prefers the PR. Use **Copy link** (**Copy thread** on mobile) for the conversation or **Copy other → Thread ID** for scripts.
 - Pin or drag threads to reorder them. On mobile use **Arrange threads**. **Settings → General → Working section** moves busy threads out of Active until they finish or need you. **Boring sidebar (group by project)** disables this and manual thread ordering.
